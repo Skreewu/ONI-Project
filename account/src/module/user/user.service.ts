@@ -1,6 +1,7 @@
 import * as crypto from 'node:crypto';
 import * as argon from 'argon2';
 import {
+  Inject,
   Injectable,
   ConflictException,
   NotFoundException,
@@ -12,10 +13,16 @@ import { UserRepository } from './user.repository.js';
 import { UserDto } from './dto/user.dto.js';
 import GetUserFilterDto from './dto/get-users-filter.dto.js';
 import { SignInDto } from './dto/sign-in.dto.js';
+import { Redis } from 'ioredis';
+import { REDIS_TOKEN } from '../../config/redis/redis.constant.js';
 
 @Injectable()
 export class UserService {
-  constructor(private readonly userRepository: UserRepository) {}
+  constructor(
+    @Inject(REDIS_TOKEN)
+    private readonly redis: Redis,
+    private readonly userRepository: UserRepository,
+  ) {}
 
   async verification({ login, password }: SignInDto): Promise<boolean> {
     const user = await this.userRepository.findByLogin(login);
@@ -69,7 +76,13 @@ export class UserService {
     return this.userRepository.updateUser({ userId: id, ...updateUserDto });
   }
 
-  remove(id: string) {
+  async remove(id: string) {
+    const user = await this.userRepository.findById(id);
+
+    if (user) {
+      await this.redis.del(user.login);
+    }
+
     return this.userRepository.deleteUser(id);
   }
 }
