@@ -1,0 +1,44 @@
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module.js';
+import { ConfigService } from '@nestjs/config';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { Logger, ValidationPipe } from '@nestjs/common';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+  const config = app.get(ConfigService);
+
+  const logger = new Logger('HTTP');
+  app.use((req: any, res: any, next: any) => {
+    res.on('finish', () => {
+      logger.log(`${req.method} ${req.originalUrl} ${res.statusCode}`);
+    });
+    next();
+  });
+
+  app.setGlobalPrefix(config.get('HTTP_PREFIX') || '');
+
+  const configSwagger = new DocumentBuilder()
+    .setTitle(`${config.get('SERVICE_NAME')} microservice`)
+    .setDescription('API Documentation')
+    .addServer(
+      `http://${config.get('HTTP_HOST')}:${config.get('HTTP_PORT')}${config.get('HTTP_PREFIX')}`,
+    )
+    .build();
+
+  const document = SwaggerModule.createDocument(app, configSwagger, {
+    ignoreGlobalPrefix: true,
+  });
+  SwaggerModule.setup(`${config.get('HTTP_PREFIX')}/docs`, app, document);
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      transform: true,
+      transformOptions: { enableImplicitConversion: true },
+    }),
+  );
+
+  await app.listen(config.get('HTTP_PORT') || 3000);
+}
+
+await bootstrap();

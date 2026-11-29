@@ -1,0 +1,55 @@
+# Dependencies
+node_modules/
+
+# Build & TypeScript incremental cache
+dist/
+build/
+*.tsbuildinfo
+
+# Environment variables (keep templates)
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Docker persistent data
+docker/volumes/
+**/docker/volumes/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Tests & Coverage
+coverage/
+.nyc_output/
+
+# Linter & tool caches
+.eslintcache
+.oxlintcache
+.temp/
+.tmp/
+
+# OS & IDEs
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.sublime-workspace
+
+# Runtime data
+pids/
+*.pid
+*.seed
+*.pid.lock
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
