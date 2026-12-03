@@ -15,6 +15,15 @@ import GetUserFilterDto from './dto/get-users-filter.dto.js';
 import { SignInDto } from './dto/sign-in.dto.js';
 import { Redis } from 'ioredis';
 import { REDIS_TOKEN } from '../../config/redis/redis.constant.js';
+import { KafkaService } from '../../config/kafka/kafka.service.js';
+import {
+  BalanceChangedStatus,
+  EventBalanceChangedData,
+  EventNameEnum,
+  EventTransactionSavedData,
+  TransactionType,
+} from './user.types.js';
+import { ChangeBalanceDto } from './dto/change-balance.dto.js';
 
 @Injectable()
 export class UserService {
@@ -22,6 +31,7 @@ export class UserService {
     @Inject(REDIS_TOKEN)
     private readonly redis: Redis,
     private readonly userRepository: UserRepository,
+    private readonly kafkaService: KafkaService,
   ) {}
 
   async verification({ login, password }: SignInDto): Promise<boolean> {
@@ -56,6 +66,70 @@ export class UserService {
     });
 
     return new UserDto(createdUser);
+  }
+
+  async changeBalance(
+    params: EventTransactionSavedData | ChangeBalanceDto,
+  ): Promise<void> {
+    const { userId, amount, transactionType, transactionId, recipient } = params;
+
+    try {
+      const user = await this.userRepository.findById(userId);
+      if (!user || user.isDeleted) {
+        throw new NotFoundException('User not found');
+      }
+
+      const currentBalance = Number(user.balance || 0);
+      const numericAmount = Math.abs(Number(amount));
+      if (Number.isNaN(currentBalance) || Number.isNaN(numericAmount)) {
+        throw new ConflictException('Invalid balance amount');
+      }
+
+      let newBalance = currentBalance;
+
+      if (transactionType === TransactionType.DEPOSIT) {
+        newBalance = currentBalance + numericAmount;
+      } else if (transactionType === TransactionType.WITHDRAWL) {
+        newBalance = currentBalance - numericAmount;
+      }
+
+      if (newBalance < 0) {
+        throw new ConflictException('Insufficient funds');
+      }
+
+      await this.userRepository.changeBalance({
+        userId,
+        balance: newBalance.toString(),
+      });
+
+      if (transactionId) {
+        const data: EventBalanceChangedData = {
+          transactionId,
+          status: BalanceChangedStatus.COMPLETED,
+          recipient,
+          amount,
+        };
+
+        await this.kafkaService.produce({
+          eventName: EventNameEnum.BalanceChanged,
+          data,
+        });
+      }
+    } catch (error: unknown) {
+      if (transactionId) {
+        const data: EventBalanceChangedData = {
+          transactionId,
+          status: BalanceChangedStatus.FAILED,
+        };
+
+        await this.kafkaService.produce({
+          eventName: EventNameEnum.BalanceChanged,
+          data,
+        });
+        return;
+      }
+      throw error;
+    }
   }
 
   async findAll(getUserFilterDto: GetUserFilterDto): Promise<{

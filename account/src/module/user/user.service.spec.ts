@@ -1,8 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { vi } from 'vitest';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { UserService } from './user.service.js';
 import { UserRepository } from './user.repository.js';
 import { REDIS_TOKEN } from '../../config/redis/redis.constant.js';
+import { KafkaService } from '../../config/kafka/kafka.service.js';
+import {
+  BalanceChangedStatus,
+  EventNameEnum,
+  TransactionType,
+} from './user.types.js';
 
 describe('UserService', () => {
   let service: UserService;
@@ -12,6 +19,10 @@ describe('UserService', () => {
   const userRepositoryMock = {
     findById: vi.fn(),
     deleteUser: vi.fn(),
+    changeBalance: vi.fn(),
+  };
+  const kafkaServiceMock = {
+    produce: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -22,6 +33,7 @@ describe('UserService', () => {
         UserService,
         { provide: REDIS_TOKEN, useValue: redisMock },
         { provide: UserRepository, useValue: userRepositoryMock },
+        { provide: KafkaService, useValue: kafkaServiceMock },
       ],
     }).compile();
 
@@ -54,5 +66,89 @@ describe('UserService', () => {
 
     expect(redisMock.del).not.toHaveBeenCalled();
     expect(userRepositoryMock.deleteUser).toHaveBeenCalledWith('missing-id');
+  });
+
+  it('should deposit funds and produce COMPLETED event', async () => {
+    userRepositoryMock.findById.mockResolvedValue({
+      userId: 'user-1',
+      balance: '100',
+      isDeleted: false,
+    });
+    userRepositoryMock.changeBalance.mockResolvedValue(undefined);
+    kafkaServiceMock.produce.mockResolvedValue(undefined);
+
+    await service.changeBalance({
+      userId: 'user-1',
+      amount: '50',
+      transactionId: 'tx-1',
+      transactionType: TransactionType.DEPOSIT,
+    });
+
+    expect(userRepositoryMock.changeBalance).toHaveBeenCalledWith({
+      userId: 'user-1',
+      balance: '150',
+    });
+    expect(kafkaServiceMock.produce).toHaveBeenCalledWith({
+      eventName: EventNameEnum.BalanceChanged,
+      data: {
+        transactionId: 'tx-1',
+        status: BalanceChangedStatus.COMPLETED,
+        recipient: undefined,
+        amount: '50',
+      },
+    });
+  });
+
+  it('should produce FAILED event on insufficient funds during Kafka event', async () => {
+    userRepositoryMock.findById.mockResolvedValue({
+      userId: 'user-1',
+      balance: '30',
+      isDeleted: false,
+    });
+    kafkaServiceMock.produce.mockResolvedValue(undefined);
+
+    await service.changeBalance({
+      userId: 'user-1',
+      amount: '50',
+      transactionId: 'tx-2',
+      transactionType: TransactionType.WITHDRAWL,
+    });
+
+    expect(userRepositoryMock.changeBalance).not.toHaveBeenCalled();
+    expect(kafkaServiceMock.produce).toHaveBeenCalledWith({
+      eventName: EventNameEnum.BalanceChanged,
+      data: {
+        transactionId: 'tx-2',
+        status: BalanceChangedStatus.FAILED,
+      },
+    });
+  });
+
+  it('should throw ConflictException on insufficient funds via HTTP when transactionId is absent', async () => {
+    userRepositoryMock.findById.mockResolvedValue({
+      userId: 'user-1',
+      balance: '30',
+      isDeleted: false,
+    });
+
+    await expect(
+      service.changeBalance({
+        userId: 'user-1',
+        amount: '50',
+        transactionType: TransactionType.WITHDRAWL,
+      }),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('should throw NotFoundException when user does not exist via HTTP', async () => {
+    userRepositoryMock.findById.mockResolvedValue(null);
+
+    await expect(
+      service.changeBalance({
+        userId: 'missing',
+        amount: '50',
+        transactionType: TransactionType.DEPOSIT,
+      }),
+    ).rejects.toThrow(NotFoundException);
   });
 });
