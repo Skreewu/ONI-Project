@@ -14,6 +14,7 @@ import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import GetUserFilterDto from './dto/get-users-filter.dto.js';
 import { SignInDto } from './dto/sign-in.dto.js';
+import { ChangeBalanceDto } from './dto/change-balance.dto.js';
 
 @Controller('user')
 export class UserController {
@@ -22,6 +23,11 @@ export class UserController {
   @Post()
   create(@Body() createUserDto: CreateUserDto): Promise<UserDto> {
     return this.userService.create(createUserDto);
+  }
+
+  @Post('/balance')
+  balance(@Body() body: ChangeBalanceDto): Promise<void> {
+    return this.userService.changeBalance(body);
   }
 
   @Get()

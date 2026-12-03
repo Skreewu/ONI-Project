@@ -6,12 +6,15 @@ import { UserEntity } from './entities/user.entity.js';
 import { DatabaseModule } from '../database/database.module.js';
 import { UserRepository } from './user.repository.js';
 import { RedisModule } from '../../config/redis/redis.module.js';
+import { KafkaModule } from '../../config/kafka/kafka.module.js';
+import { UserKafkaController } from './user.kafka-controller.js';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([UserEntity]),
     DatabaseModule,
     RedisModule,
+    KafkaModule,
   ],
   providers: [
     UserService,
@@ -19,6 +22,7 @@ import { RedisModule } from '../../config/redis/redis.module.js';
   ],
   controllers: [
     UserController,
+    UserKafkaController,
   ],
 })
 export class UserModule {}
