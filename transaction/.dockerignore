@@ -1,3 +1,11 @@
+.git
+.gitignore
 .idea
+.vscode
 dist
 node_modules
+coverage
+*.tsbuildinfo
+.env
+.env.*
+!.env.example

@@ -142,8 +142,13 @@ export class UserService {
     return { items: dtos, total };
   }
 
-  findOne(id: string) {
-    return this.userRepository.findById(id);
+  async findOne(id: string): Promise<UserDto> {
+    const user = await this.userRepository.findById(id);
+    if (!user || user.isDeleted) {
+      throw new NotFoundException('User not found');
+    }
+
+    return new UserDto(user);
   }
 
   update(id: string, updateUserDto: UpdateUserDto) {

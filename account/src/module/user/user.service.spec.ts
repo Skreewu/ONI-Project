@@ -151,4 +151,38 @@ describe('UserService', () => {
       }),
     ).rejects.toThrow(NotFoundException);
   });
+
+  it('should return UserDto without password fields in findOne', async () => {
+    userRepositoryMock.findById.mockResolvedValue({
+      userId: 'user-1',
+      login: 'student',
+      phone: '79001112233',
+      firstName: 'Ivan',
+      lastName: 'Ivanov',
+      passwordHash: 'secret-hash',
+      passwordSalt: 'secret-salt',
+      balance: '100',
+      isDeleted: false,
+    });
+
+    const result = await service.findOne('user-1');
+
+    expect(result).toEqual({
+      userId: 'user-1',
+      login: 'student',
+      phone: '79001112233',
+      firstName: 'Ivan',
+      lastName: 'Ivanov',
+      balance: '100',
+    });
+  });
+
+  it('should throw NotFoundException in findOne when user is deleted', async () => {
+    userRepositoryMock.findById.mockResolvedValue({
+      userId: 'user-1',
+      isDeleted: true,
+    });
+
+    await expect(service.findOne('user-1')).rejects.toThrow(NotFoundException);
+  });
 });

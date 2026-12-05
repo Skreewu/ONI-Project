@@ -50,24 +50,6 @@ export class UserDto {
   lastName: string;
 
   @ApiProperty({
-    description: 'Отчество пользователя',
-    required: true,
-    type: String,
-  })
-  @Expose()
-  @IsString()
-  middleName: string;
-
-  @ApiProperty({
-    description: 'E-mail пользователя',
-    required: true,
-    type: String,
-  })
-  @Expose()
-  @IsString()
-  email: string;
-
-  @ApiProperty({
     description: 'Баланс пользователя',
     type: String,
   })
