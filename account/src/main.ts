@@ -3,6 +3,8 @@ import { AppModule } from './module/app.module.js';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger, ValidationPipe } from '@nestjs/common';
+import { MicroserviceOptions } from '@nestjs/microservices';
+import { kafkaOptionsFactory } from './config/kafka/kafka.config.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -17,6 +19,8 @@ async function bootstrap() {
   });
 
   app.setGlobalPrefix(config.get('HTTP_PREFIX') || '');
+
+  app.connectMicroservice<MicroserviceOptions>(kafkaOptionsFactory());
 
   const configSwagger = new DocumentBuilder()
     .setTitle(`${config.get('SERVICE_NAME')} microservice`)
@@ -38,6 +42,7 @@ async function bootstrap() {
     }),
   );
 
+  await app.startAllMicroservices();
   await app.listen(config.get('HTTP_PORT') || 3000);
 }
 

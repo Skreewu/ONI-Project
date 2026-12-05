@@ -1,12 +1,14 @@
 import {
   Column,
   Entity,
+  Index,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
 @Entity({
   name: 'user',
 })
+@Index(['userId', 'phone'])
 export class UserEntity {
   @PrimaryGeneratedColumn('uuid', {
     comment: 'Идентификатор пользователя',
@@ -21,6 +23,7 @@ export class UserEntity {
   })
   phone: string;
 
+  @Index()
   @Column('varchar', {
     comment: 'Логин пользователя',
     nullable: false,
@@ -47,4 +50,18 @@ export class UserEntity {
     comment: 'Соль пароля',
   })
   passwordSalt: string;
+
+  @Column('varchar', {
+    comment: 'Баланс',
+    nullable: false,
+    default: '0',
+  })
+  balance: string;
+
+  @Column('boolean', {
+    comment: 'Был ли удален аккаунт',
+    nullable: false,
+    default: false,
+  })
+  isDeleted: boolean;
 }

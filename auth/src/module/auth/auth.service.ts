@@ -1,4 +1,5 @@
 import {
+  Inject,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -10,14 +11,16 @@ import { InternalAccountService } from '../../internal/account/account.service.j
 import { SignInDto } from './dto/sign-in.dto.js';
 import { JwtDto, RefreshJwtDto } from './dto/jwt.dto.js';
 import { ConfigService } from '@nestjs/config';
+import { Redis } from 'ioredis';
+import { REDIS_TOKEN } from '../../config/redis/redis.constant.js';
 
 @Injectable()
 export class AuthService {
   constructor(
+    @Inject(REDIS_TOKEN)
+    private readonly redis: Redis,
     private readonly accountServiceInternal: InternalAccountService,
-
     private readonly jwtService: JwtService,
-
     private readonly config: ConfigService,
   ) {}
 
@@ -29,15 +32,22 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
-    const users = await this.accountServiceInternal.GetUsersByFilter({
-      logins: [params.login],
-    });
+    let userId = await this.redis.get(params.login);
 
-    if (!users.items || users.items.length === 0) {
-      throw new NotFoundException('User not found');
+    if (!userId) {
+      const users = await this.accountServiceInternal.GetUsersByFilter({
+        logins: [params.login],
+      });
+
+      if (!users.items || users.items.length === 0) {
+        throw new NotFoundException('User not found');
+      }
+
+      userId = users.items[0].userId;
+      await this.redis.set(params.login, userId);
     }
 
-    const payload = { login: params.login, userId: users.items[0].userId };
+    const payload = { login: params.login, userId };
     
     const access = this.jwtService.sign(payload, {
       secret: this.config.get('JWT_ACCESS_SECRET'),
@@ -68,7 +78,7 @@ export class AuthService {
         secret: this.config.get('JWT_REFRESH_SECRET'),
         algorithms: [this.config.get('JWT_ALG') ?? 'HS256'],
       });
-    } catch (error: unknown) {
+    } catch {
       throw new UnauthorizedException();
     }
 
