@@ -6,12 +6,12 @@ export class CreateUserDto {
   @IsOptional()
   @ApiProperty({
     description: 'Идентификатор пользователя',
-    required: true,
+    required: false,
     type: String,
   })
   @Expose()
   @IsString()
-  userId: string;
+  userId?: string;
 
   @ApiProperty({
     description: 'Логин пользователя',
@@ -57,22 +57,4 @@ export class CreateUserDto {
   @Expose()
   @IsString()
   lastName: string;
-
-  @ApiProperty({
-    description: 'Отчество пользователя',
-    required: true,
-    type: String,
-  })
-  @Expose()
-  @IsString()
-  middleName: string;
-
-  @ApiProperty({
-    description: 'E-mail пользователя',
-    required: true,
-    type: String,
-  })
-  @Expose()
-  @IsString()
-  email: string;
 }

@@ -86,8 +86,6 @@ services:
       REDIS_HOSTS: local:redis:6379:0:${REDIS_PASSWORD}
     ports:
       - "29094:8081"
-    env_file:
-      - .env
     depends_on:
       redis:
         condition: service_healthy

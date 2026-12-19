@@ -21,6 +21,5 @@ export interface Account {
   login: string;
   firstName: string;
   lastName: string;
-  middleName: string;
-  password: string;
+  balance?: string;
 }
