@@ -42,3 +42,13 @@ npm run build
 ```
 
 Для локального запуска без контейнеризации самих сервисов используйте `.env.example` внутри соответствующего сервиса (`account/.env.example`, `auth/.env.example`, `transaction/.env.example`) и инфраструктуру из `account/docker/docker-compose.yml`.
+
+## Интеграционные тесты
+
+Интеграционные тесты проверяют работу всех трёх сервисов (`account`, `auth`, `transaction`), Swagger, PostgreSQL, Redis и Kafka Saga (`DEPOSIT`, `WITHDRAWL`, `TRANSFER`) и автоматически запускаются в GitHub Actions (`.github/workflows/ci.yml`, джоба `integration`).
+
+Для локального запуска поднимите стек через `docker compose up --build -d` и выполните:
+
+```bash
+node --test tests/integration/api.integration.test.mjs
+```

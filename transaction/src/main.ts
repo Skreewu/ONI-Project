@@ -18,16 +18,15 @@ async function bootstrap() {
     next();
   });
 
-  app.setGlobalPrefix(config.get('HTTP_PREFIX') ?? '/api/transaction');
+  const prefix = config.get('HTTP_PREFIX') ?? '/api/transaction';
+  app.setGlobalPrefix(prefix);
 
   app.connectMicroservice<MicroserviceOptions>(kafkaOptionsFactory());
 
   const configSwagger = new DocumentBuilder()
     .setTitle(`${config.get('SERVICE_NAME')} microservice`)
     .setDescription('API Documentation')
-    .addServer(
-      `http://${config.get('HTTP_HOST')}:${config.get('HTTP_PORT')}${config.get('HTTP_PREFIX')}`,
-    )
+    .addServer(prefix || '/')
     .build();
 
   const document = SwaggerModule.createDocument(app, configSwagger, {

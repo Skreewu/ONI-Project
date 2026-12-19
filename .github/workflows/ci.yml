@@ -38,3 +38,64 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  integration:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Prepare environment files
+        run: |
+          cp .env.example .env
+          cp .env.account.example .env.account
+          cp .env.auth.example .env.auth
+          cp .env.transaction.example .env.transaction
+
+      - name: Start microservices stack
+        run: |
+          docker compose up --build -d postgres zookeeper kafka redis account_migration transaction_migration account transaction auth
+
+      - name: Wait for services to be ready
+        run: |
+          endpoints=(
+            "http://localhost:9000/api/account/docs-json"
+            "http://localhost:9001/api/auth/docs-json"
+            "http://localhost:9002/api/transaction/docs-json"
+          )
+          for url in "${endpoints[@]}"; do
+            echo "Waiting for $url ..."
+            ready=false
+            for i in $(seq 1 60); do
+              if curl -fsS "$url" > /dev/null 2>&1; then
+                echo "Ready: $url"
+                ready=true
+                break
+              fi
+              sleep 2
+            done
+            if [ "$ready" != "true" ]; then
+              echo "Timed out waiting for $url"
+              exit 1
+            fi
+          done
+
+      - name: Run integration tests
+        run: node --test tests/integration/api.integration.test.mjs
+
+      - name: Dump Docker Compose logs on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail=200
+
+      - name: Stop and clean up stack
+        if: always()
+        run: docker compose down -v
