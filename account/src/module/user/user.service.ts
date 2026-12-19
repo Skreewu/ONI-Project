@@ -152,7 +152,11 @@ export class UserService {
   }
 
   update(id: string, updateUserDto: UpdateUserDto) {
-    return this.userRepository.updateUser({ userId: id, ...updateUserDto });
+    const { userId: _userId, password: _password, ...fields } = updateUserDto;
+    const cleanFields = Object.fromEntries(
+      Object.entries(fields).filter(([, value]) => value !== undefined),
+    );
+    return this.userRepository.updateUser({ ...cleanFields, userId: id });
   }
 
   async remove(id: string) {

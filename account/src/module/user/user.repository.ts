@@ -41,9 +41,9 @@ export class UserRepository {
   }
 
   async updateUser(params: DeepPartial<UserEntity>): Promise<void> {
-    const { balance: _balance, ...updateUser } = params;
+    const { balance: _balance, userId, ...updateUser } = params;
 
-    await this.userRepository.update({ userId: params.userId }, updateUser);
+    await this.userRepository.update({ userId }, updateUser);
   }
 
   async changeBalance(params: ChangeBalanceParams): Promise<void> {
